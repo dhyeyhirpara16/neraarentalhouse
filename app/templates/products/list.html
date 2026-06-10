@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Products | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}Product Management{% endblock %}
+{% block cp_actions %}
+{% if has_export_products_endpoint|default(false) %}
+<a href="{{ url_for('products.export_products_csv', q=q) }}" class="o_btn_secondary">Export CSV</a>
+{% endif %}
+{% if current_user.role == "Admin" %}
+<a href="{{ url_for('products.bulk_create_products') }}" class="o_btn_secondary">Bulk Add</a>
+<a href="{{ url_for('products.create_product') }}" class="o_btn_primary">New Product</a>
+{% endif %}
+{% endblock %}
+{% block content %}
+<section class="o_view">
+    <div class="o_search_panel mb-4">
+        <form method="get" class="flex flex-col md:flex-row gap-2">
+            <input type="text" name="q" value="{{ q }}" placeholder="Search by code or name" class="w-full md:w-80">
+            <button class="o_btn_secondary" type="submit">Search</button>
+            <a href="{{ url_for('products.list_products') }}" class="o_btn_link">Clear</a>
+        </form>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="o_list_table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Price</th>
+                    <th>Quantity</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <td><span class="font-medium">{{ p.product_code }}</span></td>
+                    <td>{{ p.name }}</td>
+                    <td>{{ "%.2f"|format(p.price) }}</td>
+                    <td>{{ p.quantity }}</td>
+                    <td>
+                        <span class="o_status_badge {% if 'Low Stock' in p.status %}red{% elif 'Fully Booked' in p.status %}yellow{% else %}green{% endif %}">
+                            {{ p.status }}
+                        </span>
+                    </td>
+                    <td class="space-x-2">
+                        <a href="{{ url_for('products.product_detail', product_id=p.id) }}" class="o_btn_link">View</a>
+                        {% if current_user.role == "Admin" %}
+                        <a href="{{ url_for('products.edit_product', product_id=p.id) }}" class="o_btn_link">Edit</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-slate-500">No products available.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

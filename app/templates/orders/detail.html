@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}{{ order.bill_number }} | Order Detail{% endblock %}
+{% block page_heading %}Order {{ order.bill_number }}{% endblock %}
+{% block content %}
+{% set _paid_total = totals.get('paid_total', 0) if totals is mapping else 0 %}
+{% set _balance_due = totals.get('balance_due', 0) if totals is mapping else 0 %}
+{% set _overpaid_amount = totals.get('overpaid_amount', 0) if totals is mapping else 0 %}
+{% set _payment_methods = payment_methods if payment_methods is defined else ['Cash', 'UPI', 'Bank Transfer', 'Card', 'Cheque', 'Other'] %}
+<section class="grid xl:grid-cols-3 gap-4 mb-4">
+    <div class="xl:col-span-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+            <span class="o_status_badge stage-{{ order.status|lower|replace(' ', '-') }}">{{ order.status }}</span>
+            <span class="text-sm text-slate-500">Created {{ order.created_at.strftime("%d %b %Y %I:%M %p") }}</span>
+            <span class="text-sm text-slate-500">Updated {{ order.updated_at.strftime("%d %b %Y %I:%M %p") }}</span>
+        </div>
+        <h2 class="text-lg font-semibold mb-2">Customer</h2>
+        <div class="grid md:grid-cols-2 gap-2 text-sm mb-4">
+            <p><span class="text-slate-500">Name:</span> {{ order.customer.name }}</p>
+            <p><span class="text-slate-500">Primary Phone:</span> {{ order.customer.primary_phone }}</p>
+            <p><span class="text-slate-500">Secondary Phone:</span> {{ order.customer.secondary_phone if order.customer.secondary_phone else '-' }}</p>
+            <p><span class="text-slate-500">Address:</span> {{ order.customer.address }}</p>
+            <p><span class="text-slate-500">Delivery:</span> {{ order.delivery_date.strftime("%d %b %Y") }}</p>
+            <p><span class="text-slate-500">Return:</span> {{ order.return_date.strftime("%d %b %Y") }}</p>
+            <p><span class="text-slate-500">Actual Return:</span> {{ order.actual_return_date.strftime("%d %b %Y") if order.actual_return_date else '-' }}</p>
+            <p><span class="text-slate-500">Late Days:</span> {{ order.late_days }}</p>
+        </div>
+
+        <h2 class="text-lg font-semibold mb-2">Products</h2>
+        <div class="overflow-x-auto mb-4">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 text-left">
+                        <th class="py-2 pr-3">Code</th>
+                        <th class="py-2 pr-3">Name</th>
+                        <th class="py-2 pr-3">Qty</th>
+                        <th class="py-2 pr-3">Unit</th>
+                        <th class="py-2 pr-3">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in order.items %}
+                    <tr class="border-b border-slate-100 dark:border-slate-800">
+                        <td class="py-2 pr-3">{{ item.product.product_code }}</td>
+                        <td class="py-2 pr-3">{{ item.product.name }}</td>
+                        <td class="py-2 pr-3">{{ item.quantity }}</td>
+                        <td class="py-2 pr-3">{{ "%.2f"|format(item.unit_price) }}</td>
+                        <td class="py-2 pr-3">{{ "%.2f"|format(item.unit_price * item.quantity) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800 p-3">
+                <h3 class="font-medium mb-1">Accessories</h3>
+                <ul class="text-sm space-y-1">
+                    {% for a in order.accessories %}
+                    <li>{{ a.remarks }}</li>
+                    {% else %}
+                    <li class="text-slate-500">No accessories added.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800 p-3">
+                <h3 class="font-medium mb-1">Extra Charges</h3>
+                <ul class="text-sm space-y-1">
+                    {% for c in order.extra_charges %}
+                    <li>{{ c.name }} - {{ "%.2f"|format(c.amount) }}{% if c.remarks %} ({{ c.remarks }}){% endif %}</li>
+                    {% else %}
+                    <li class="text-slate-500">No extra charges.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="space-y-4">
+        <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-semibold mb-3">Amount Summary</h3>
+            <div class="text-sm space-y-1">
+                <div class="flex justify-between"><span>Subtotal</span><span>{{ "%.2f"|format(totals.subtotal) }}</span></div>
+                <div class="flex justify-between"><span>Discount</span><span>- {{ "%.2f"|format(totals.discount_amount) }}</span></div>
+                <div class="flex justify-between"><span>Late Fee</span><span>{{ "%.2f"|format(order.late_fee_amount) }}</span></div>
+                <div class="flex justify-between"><span>Deposit</span><span>{{ "%.2f"|format(order.deposit) }}</span></div>
+                <div class="flex justify-between"><span>Paid</span><span>{{ "%.2f"|format(_paid_total) }}</span></div>
+                <div class="flex justify-between"><span>Balance Due</span><span>{{ "%.2f"|format(_balance_due) }}</span></div>
+                {% if _overpaid_amount > 0 %}
+                <div class="flex justify-between text-emerald-600 dark:text-emerald-400"><span>Overpaid</span><span>{{ "%.2f"|format(_overpaid_amount) }}</span></div>
+                {% endif %}
+                <div class="border-t border-slate-200 dark:border-slate-700 pt-2 mt-2 flex justify-between font-semibold text-base"><span>Final Amount</span><span>{{ "%.2f"|format(totals.total_amount) }}</span></div>
+            </div>
+        </div>
+
+        <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-semibold mb-3">Actions</h3>
+            <div class="space-y-2 text-sm">
+                <a href="{{ url_for('orders.download_invoice', order_id=order.id) }}" class="block rounded-lg bg-cyan-600 text-white px-3 py-2 text-center hover:bg-cyan-500">Download Invoice PDF</a>
+                {% if has_print_invoice_endpoint|default(false) %}
+                <a href="{{ url_for('orders.print_invoice', order_id=order.id) }}" target="_blank" class="block rounded-lg border border-cyan-300 text-cyan-700 px-3 py-2 text-center hover:bg-cyan-50 dark:border-cyan-700 dark:text-cyan-300 dark:hover:bg-cyan-900/20">Print Invoice</a>
+                {% endif %}
+                <a href="{{ url_for('orders.download_packing_slip', order_id=order.id) }}" class="block rounded-lg bg-emerald-600 text-white px-3 py-2 text-center hover:bg-emerald-500">Download Packing Slip</a>
+                {% if has_print_packing_endpoint|default(false) %}
+                <a href="{{ url_for('orders.print_packing_slip', order_id=order.id) }}" target="_blank" class="block rounded-lg border border-emerald-300 text-emerald-700 px-3 py-2 text-center hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-900/20">Print Packing Slip</a>
+                {% endif %}
+                {% if current_user.role == "Admin" or order.status in ["Draft", "Pending"] %}
+                <a href="{{ url_for('orders.edit_order', order_id=order.id) }}" class="block rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-center">Edit Order</a>
+                {% endif %}
+                {% if current_user.role == "Admin" and has_delete_order_endpoint|default(false) %}
+                <form method="post" action="{{ url_for('orders.delete_order', order_id=order.id) }}" onsubmit="return confirm('Delete this order permanently?');">
+                    <button class="w-full rounded-lg bg-rose-600 text-white px-3 py-2 text-center hover:bg-rose-500" type="submit">Delete Order</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if current_user.role == "Admin" %}
+        <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-semibold mb-3">Change Status</h3>
+            <form method="post" action="{{ url_for('orders.update_status', order_id=order.id) }}" class="space-y-2">
+                <select name="status" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                    {% for stage in stages %}
+                    <option value="{{ stage }}" {% if order.status == stage %}selected{% endif %}>{{ stage }}</option>
+                    {% endfor %}
+                </select>
+                <input type="date" name="actual_return_date" value="{{ order.actual_return_date.isoformat() if order.actual_return_date else '' }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" placeholder="Actual return date (for Returned)">
+                <button class="rounded-lg bg-indigo-600 text-white px-3 py-2 text-sm hover:bg-indigo-500">Update</button>
+            </form>
+        </div>
+        {% endif %}
+
+        {% if has_add_payment_endpoint|default(false) %}
+        <div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-semibold mb-3">Payments</h3>
+            <form method="post" action="{{ url_for('orders.add_payment', order_id=order.id) }}" class="space-y-2 mb-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="number" min="0.01" step="0.01" name="amount" placeholder="Amount" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+                    <input type="date" name="paid_on" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                </div>
+                <select name="payment_method" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                    {% for method in _payment_methods %}
+                    <option value="{{ method }}">{{ method }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="reference" placeholder="Reference / Txn ID (optional)" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                <input type="text" name="notes" placeholder="Notes (optional)" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                <button class="w-full rounded-lg bg-indigo-600 text-white px-3 py-2 text-sm hover:bg-indigo-500" type="submit">Add Payment</button>
+            </form>
+
+            <div class="space-y-2">
+                {% for payment in order.payments|sort(attribute='paid_on', reverse=True) %}
+                <div class="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="font-medium">{{ "%.2f"|format(payment.amount) }}</span>
+                        <span class="text-xs text-slate-500">{{ payment.paid_on.strftime("%d %b %Y") }}</span>
+                    </div>
+                    <p class="text-xs text-slate-500">{{ payment.payment_method }}{% if payment.reference %} | {{ payment.reference }}{% endif %}</p>
+                    <div class="mt-1 flex gap-2">
+                        {% if has_payment_receipt_endpoint|default(false) %}
+                        <a href="{{ url_for('orders.download_payment_receipt', order_id=order.id, payment_id=payment.id) }}" class="text-xs text-cyan-600 hover:underline">Receipt</a>
+                        {% endif %}
+                        {% if current_user.role == "Admin" and has_delete_payment_endpoint|default(false) %}
+                        <form method="post" action="{{ url_for('orders.delete_payment', order_id=order.id, payment_id=payment.id) }}" onsubmit="return confirm('Delete this payment?');">
+                            <button class="text-xs text-rose-600 hover:underline" type="submit">Delete</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-sm text-slate-500">No payments recorded.</p>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+{% if current_user.role == "Admin" and has_inspection_endpoint|default(false) %}
+<section class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 mb-4">
+    <h3 class="font-semibold mb-3">Return Inspection</h3>
+    <form method="post" action="{{ url_for('orders.save_return_inspection', order_id=order.id) }}" class="grid md:grid-cols-4 gap-3">
+        <div>
+            <label class="block text-xs mb-1">Damage Fee</label>
+            <input type="number" min="0" step="0.01" name="damage_fee" value="{{ order.return_inspection.damage_fee if order.return_inspection else '0' }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs mb-1">Cleaning Fee</label>
+            <input type="number" min="0" step="0.01" name="cleaning_fee" value="{{ order.return_inspection.cleaning_fee if order.return_inspection else '0' }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+        </div>
+        <div class="md:col-span-2">
+            <label class="block text-xs mb-1">Condition Notes</label>
+            <input type="text" name="condition_notes" value="{{ order.return_inspection.condition_notes if order.return_inspection and order.return_inspection.condition_notes else '' }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" placeholder="Condition, stains, damages, missing parts...">
+        </div>
+        <div class="md:col-span-4">
+            <button class="rounded-lg bg-amber-600 text-white px-4 py-2 text-sm hover:bg-amber-500" type="submit">Save Inspection</button>
+            {% if order.return_inspection %}
+            <span class="ml-2 text-xs text-slate-500">Last inspected by {{ order.return_inspection.inspected_by_user.username if order.return_inspection.inspected_by_user else '-' }} on {{ order.return_inspection.inspected_at.strftime("%d %b %Y %I:%M %p") }}</span>
+            {% endif %}
+        </div>
+    </form>
+</section>
+{% endif %}
+
+<section class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+    <h3 class="font-semibold mb-3">Order Activity Timeline</h3>
+    <div class="space-y-3 text-sm">
+        {% for activity in order.activities|sort(attribute='created_at', reverse=True) %}
+        <div class="border-l-2 border-cyan-500 pl-3">
+            <p class="font-medium">{{ activity.action }}</p>
+            <p class="text-xs text-slate-500">{{ activity.created_at.strftime("%d %b %Y %I:%M %p") }} by {{ activity.user.username if activity.user else 'System' }}</p>
+            {% if activity.details %}
+            <p class="text-xs text-slate-600 dark:text-slate-300">{{ activity.details }}</p>
+            {% endif %}
+        </div>
+        {% else %}
+        <p class="text-slate-500">No timeline entries yet.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Staff Dashboard | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}Staff Dashboard{% endblock %}
+{% block cp_actions %}
+<a href="{{ url_for('orders.create_order') }}" class="o_btn_primary">Quick Create Order</a>
+{% endblock %}
+{% block content %}
+<section class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+    {% for stage, count in summary_map.items() %}
+    <div class="o_view">
+        <p class="text-xs text-slate-500 uppercase">{{ stage }}</p>
+        <p class="text-2xl font-semibold mt-1">{{ count }}</p>
+    </div>
+    {% endfor %}
+    {% if not summary_map %}
+    <div class="o_view sm:col-span-2 lg:col-span-4">
+        <p class="text-sm text-slate-500">No orders created yet.</p>
+    </div>
+    {% endif %}
+</section>
+
+<section class="o_view">
+    <div class="flex items-center justify-between mb-3">
+        <h3 class="font-semibold">My Recent Orders</h3>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="o_list_table">
+            <thead>
+                <tr>
+                    <th>Bill</th>
+                    <th>Customer</th>
+                    <th>Delivery</th>
+                    <th>Return</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in my_orders %}
+                <tr>
+                    <td><span class="font-medium">{{ order.bill_number }}</span></td>
+                    <td>{{ order.customer.name }}</td>
+                    <td>{{ order.delivery_date.strftime("%d %b %Y") }}</td>
+                    <td>{{ order.return_date.strftime("%d %b %Y") }}</td>
+                    <td>{{ order.status }}</td>
+                    <td>
+                        <a href="{{ url_for('orders.order_detail', order_id=order.id) }}" class="o_btn_link">Open</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-slate-500">No orders found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% set is_edit = order is not none %}
+{% block title %}{% if is_edit %}Edit Order{% else %}Create Order{% endif %} | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}{% if is_edit %}Edit Order{% else %}Create Order{% endif %}{% endblock %}
+{% block content %}
+<form method="post" class="space-y-4">
+    <section class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <h3 class="font-semibold mb-3">Customer Details</h3>
+        <div class="grid md:grid-cols-2 gap-3">
+            <div>
+                <label class="block text-sm mb-1">Customer Name</label>
+                <input type="text" name="customer_name" required value="{{ order.customer.name if is_edit else request.form.get('customer_name', '') }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Primary Phone</label>
+                <input type="text" name="primary_phone" required value="{{ order.customer.primary_phone if is_edit else request.form.get('primary_phone', '') }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Secondary Phone</label>
+                <input type="text" name="secondary_phone" value="{{ order.customer.secondary_phone if is_edit and order.customer.secondary_phone else request.form.get('secondary_phone', '') }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Customer Notes</label>
+                <input type="text" name="customer_notes" value="{{ order.customer.notes if is_edit and order.customer.notes else request.form.get('customer_notes', '') }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+            </div>
+            <div class="md:col-span-2">
+                <label class="block text-sm mb-1">Address</label>
+                <textarea name="address" rows="2" required class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">{{ order.customer.address if is_edit else request.form.get('address', '') }}</textarea>
+            </div>
+        </div>
+    </section>
+
+    <section class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <h3 class="font-semibold mb-3">Schedule & Status</h3>
+        <div class="grid md:grid-cols-3 gap-3">
+            <div>
+                <label class="block text-sm mb-1">Delivery Date</label>
+                <input type="date" name="delivery_date" required value="{{ order.delivery_date if is_edit else request.form.get('delivery_date', '') }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Return Date</label>
+                <input type="date" name="return_date" required value="{{ order.return_date if is_edit else request.form.get('return_date', '') }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Status</label>
+                <select name="status" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+                    {% set selected_status = order.status if is_edit else (request.form.get('status') or 'Pending') %}
+                    {% for stage in stages %}
+                        {% if current_user.role == "Admin" or stage in ["Draft", "Pending"] %}
+                        <option value="{{ stage }}" {% if selected_status == stage %}selected{% endif %}>{{ stage }}</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="mt-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-3 text-xs text-slate-600 dark:text-slate-300">
+            <p>Minimum rental days: <span class="font-semibold">{{ rental_settings.minimal_rental_days }}</span></p>
+            <p>Backdated delivery: <span class="font-semibold">{{ "Allowed" if rental_settings.allow_backdated_delivery else "Not allowed" }}</span></p>
+            {% set blocked_days = rental_settings.unavailable_weekday_set %}
+            <p>
+                Blocked weekdays:
+                <span class="font-semibold">
+                    {% if blocked_days %}
+                        {% set day_names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}
+                        {% for d in blocked_days|sort %}
+                            {{ day_names[d] }}{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        None
+                    {% endif %}
+                </span>
+            </p>
+        </div>
+    </section>
+
+    <section class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="font-semibold">Products</h3>
+            <button type="button" id="addItemRow" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-sm">+ Add Product</button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">Search product by code. Set unit price to 0 to auto-pick best configured rental slab price for selected dates.</p>
+        <datalist id="productCodeList">
+            {% for product in products %}
+            <option value="{{ product.product_code }}">{{ product.name }}</option>
+            {% endfor %}
+        </datalist>
+        <div id="itemRows" class="space-y-2">
+            {% if is_edit and order.items %}
+                {% for item in order.items %}
+                <div class="grid md:grid-cols-12 gap-2 item-row">
+                    <div class="md:col-span-5">
+                        <input type="text" list="productCodeList" name="product_code_lookup[]" value="{{ item.product.product_code }}" placeholder="Search by product code" class="product-code-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+                        <input type="hidden" name="product_id[]" class="product-id-hidden" value="{{ item.product_id }}">
+                        <p class="product-name-label text-xs text-slate-500 mt-1">{{ item.product.name }}</p>
+                    </div>
+                    <input type="number" min="1" name="quantity[]" value="{{ item.quantity }}" class="md:col-span-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+                    <input type="number" min="0" step="0.01" name="unit_price[]" value="{{ item.unit_price }}" class="md:col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+                    <img src="" alt="Product" class="product-image-preview md:col-span-1 h-20 w-20 rounded-lg object-cover border border-slate-200 dark:border-slate-700 hidden self-center" onerror="this.classList.add('hidden')">
+                    <button type="button" class="remove-item md:col-span-1 rounded-lg bg-rose-500 text-white px-2 py-2 text-sm">X</button>
+                </div>
+                {% endfor %}
+            {% else %}
+            <div class="grid md:grid-cols-12 gap-2 item-row">
+                <div class="md:col-span-5">
+                    <input type="text" list="productCodeList" name="product_code_lookup[]" value="" placeholder="Search by product code" class="product-code-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+                    <input type="hidden" name="product_id[]" class="product-id-hidden" value="">
+                    <p class="product-name-label text-xs text-slate-500 mt-1">Pick a code to load product.</p>
+                </div>
+                <input type="number" min="1" name="quantity[]" value="1" class="md:col-span-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+                <input type="number" min="0" step="0.01" name="unit_price[]" value="0" class="md:col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+                <img src="" alt="Product" class="product-image-preview md:col-span-1 h-20 w-20 rounded-lg object-cover border border-slate-200 dark:border-slate-700 hidden self-center" onerror="this.classList.add('hidden')">
+                <button type="button" class="remove-item md:col-span-1 rounded-lg bg-rose-500 text-white px-2 py-2 text-sm">X</button>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <div class="grid md:grid-cols-2 gap-4">
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold">Accessories (Optional)</h3>
+                    <button type="button" id="addAccessory" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-sm">+ Add</button>
+                </div>
+                <div id="accessoryRows" class="space-y-2">
+                    {% if is_edit and order.accessories %}
+                        {% for accessory in order.accessories %}
+                        <div class="flex gap-2 accessory-row">
+                            <input type="text" name="accessory[]" value="{{ accessory.remarks }}" placeholder="Accessory remark" class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                            <button type="button" class="remove-accessory rounded-lg bg-rose-500 text-white px-3 text-sm">X</button>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                    <div class="flex gap-2 accessory-row">
+                        <input type="text" name="accessory[]" placeholder="Accessory remark" class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                        <button type="button" class="remove-accessory rounded-lg bg-rose-500 text-white px-3 text-sm">X</button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold">Extra Charges</h3>
+                    <button type="button" id="addCharge" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-sm">+ Add</button>
+                </div>
+                <div id="chargeRows" class="space-y-2">
+                    {% if is_edit and order.extra_charges %}
+                        {% for charge in order.extra_charges %}
+                        <div class="grid grid-cols-12 gap-2 charge-row">
+                            <input type="text" name="charge_name[]" value="{{ charge.name }}" placeholder="Name" class="col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                            <input type="number" min="0" step="0.01" name="charge_amount[]" value="{{ charge.amount }}" placeholder="Amount" class="col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                            <input type="text" name="charge_remarks[]" value="{{ charge.remarks if charge.remarks else '' }}" placeholder="Remarks" class="col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                            <button type="button" class="remove-charge col-span-1 rounded-lg bg-rose-500 text-white text-sm">X</button>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                    <div class="grid grid-cols-12 gap-2 charge-row">
+                        <input type="text" name="charge_name[]" placeholder="Name" class="col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                        <input type="number" min="0" step="0.01" name="charge_amount[]" placeholder="Amount" class="col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                        <input type="text" name="charge_remarks[]" placeholder="Remarks" class="col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+                        <button type="button" class="remove-charge col-span-1 rounded-lg bg-rose-500 text-white text-sm">X</button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+        <h3 class="font-semibold mb-3">Discount & Deposit</h3>
+        <div class="grid md:grid-cols-3 gap-3">
+            <div>
+                <label class="block text-sm mb-1">Discount Type</label>
+                <select name="discount_type" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+                    {% set discount_type = order.discount_type if is_edit else request.form.get('discount_type', 'none') %}
+                    <option value="none" {% if not discount_type %}selected{% endif %}>None</option>
+                    <option value="fixed" {% if discount_type == 'fixed' %}selected{% endif %}>Fixed Amount</option>
+                    <option value="percent" {% if discount_type == 'percent' %}selected{% endif %}>Percentage</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Discount Value</label>
+                <input type="number" min="0" step="0.01" name="discount_value" value="{{ order.discount_value if is_edit else request.form.get('discount_value', '0') }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Deposit</label>
+                <input type="number" min="0" step="0.01" name="deposit" value="{{ order.deposit if is_edit else request.form.get('deposit', '0') }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+            </div>
+        </div>
+    </section>
+
+    <div class="flex gap-2">
+        <button class="rounded-lg bg-cyan-600 text-white px-4 py-2 text-sm hover:bg-cyan-500">{% if is_edit %}Update Order{% else %}Create Order{% endif %}</button>
+        <a href="{{ url_for('orders.list_orders') }}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm">Cancel</a>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const productCatalog = {
+        {% for product in products %}
+        "{{ product.product_code|upper }}": {
+            id: {{ product.id }},
+            code: {{ product.product_code|tojson }},
+            name: {{ product.name|tojson }},
+            image: {{ (product.image if product.image else '')|tojson }}
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    };
+
+    function bindRemoveButtons(selector, minRows = 1) {
+        document.querySelectorAll(selector).forEach(btn => {
+            btn.onclick = () => {
+                const rowsContainer = btn.closest(".item-row, .accessory-row, .charge-row").parentElement;
+                if (rowsContainer.children.length > minRows) {
+                    btn.closest(".item-row, .accessory-row, .charge-row").remove();
+                }
+            };
+        });
+    }
+
+    function updateProductFromCode(inputEl) {
+        const row = inputEl.closest(".item-row");
+        if (!row) return;
+
+        const hiddenInput = row.querySelector(".product-id-hidden");
+        const nameLabel = row.querySelector(".product-name-label");
+        const preview = row.querySelector(".product-image-preview");
+
+        const code = (inputEl.value || "").trim().toUpperCase();
+        const product = productCatalog[code];
+
+        if (product) {
+            hiddenInput.value = String(product.id);
+            if (nameLabel) {
+                nameLabel.textContent = product.name;
+            }
+            const image = (product.image || "").trim();
+            if (image && preview) {
+                preview.src = image;
+                preview.classList.remove("hidden");
+            } else if (preview) {
+                preview.removeAttribute("src");
+                preview.classList.add("hidden");
+            }
+        } else {
+            hiddenInput.value = "";
+            if (nameLabel) {
+                nameLabel.textContent = code ? "Product code not found." : "Pick a code to load product.";
+            }
+            if (!preview) return;
+            const image = "";
+            preview.src = image;
+            preview.removeAttribute("src");
+            preview.classList.add("hidden");
+        }
+    }
+
+    function bindProductInputs(scope = document) {
+        scope.querySelectorAll(".product-code-input").forEach(input => {
+            if (input.dataset.codeBound === "1") return;
+            input.dataset.codeBound = "1";
+            input.addEventListener("input", () => updateProductFromCode(input));
+            input.addEventListener("change", () => updateProductFromCode(input));
+            updateProductFromCode(input);
+        });
+    }
+
+    document.getElementById("addItemRow").addEventListener("click", () => {
+        const row = document.createElement("div");
+        row.className = "grid md:grid-cols-12 gap-2 item-row";
+        row.innerHTML = `
+            <div class="md:col-span-5">
+                <input type="text" list="productCodeList" name="product_code_lookup[]" value="" placeholder="Search by product code" class="product-code-input w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+                <input type="hidden" name="product_id[]" class="product-id-hidden" value="">
+                <p class="product-name-label text-xs text-slate-500 mt-1">Pick a code to load product.</p>
+            </div>
+            <input type="number" min="1" name="quantity[]" value="1" class="md:col-span-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+            <input type="number" min="0" step="0.01" name="unit_price[]" value="0" class="md:col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm" required>
+            <img src="" alt="Product" class="product-image-preview md:col-span-1 h-20 w-20 rounded-lg object-cover border border-slate-200 dark:border-slate-700 hidden self-center" onerror="this.classList.add('hidden')">
+            <button type="button" class="remove-item md:col-span-1 rounded-lg bg-rose-500 text-white px-2 py-2 text-sm">X</button>
+        `;
+        document.getElementById("itemRows").appendChild(row);
+        bindRemoveButtons(".remove-item");
+        bindProductInputs(row);
+    });
+
+    document.getElementById("addAccessory").addEventListener("click", () => {
+        const row = document.createElement("div");
+        row.className = "flex gap-2 accessory-row";
+        row.innerHTML = `
+            <input type="text" name="accessory[]" placeholder="Accessory remark" class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+            <button type="button" class="remove-accessory rounded-lg bg-rose-500 text-white px-3 text-sm">X</button>
+        `;
+        document.getElementById("accessoryRows").appendChild(row);
+        bindRemoveButtons(".remove-accessory");
+    });
+
+    document.getElementById("addCharge").addEventListener("click", () => {
+        const row = document.createElement("div");
+        row.className = "grid grid-cols-12 gap-2 charge-row";
+        row.innerHTML = `
+            <input type="text" name="charge_name[]" placeholder="Name" class="col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+            <input type="number" min="0" step="0.01" name="charge_amount[]" placeholder="Amount" class="col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+            <input type="text" name="charge_remarks[]" placeholder="Remarks" class="col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-sm">
+            <button type="button" class="remove-charge col-span-1 rounded-lg bg-rose-500 text-white text-sm">X</button>
+        `;
+        document.getElementById("chargeRows").appendChild(row);
+        bindRemoveButtons(".remove-charge");
+    });
+
+    bindRemoveButtons(".remove-item");
+    bindRemoveButtons(".remove-accessory");
+    bindRemoveButtons(".remove-charge");
+    bindProductInputs(document);
+</script>
+{% endblock %}

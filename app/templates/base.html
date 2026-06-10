@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}NERAA RENTAL HOUSE{% endblock %}</title>
+    <script>
+        if (localStorage.getItem("nrh-theme") === "dark") {
+            document.documentElement.classList.add("dark");
+        }
+    </script>
+    <script>
+        window.tailwind = window.tailwind || {};
+        window.tailwind.config = { darkMode: "class" };
+    </script>
+    <script defer src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="h-full bg-[#f3f4f6] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+{% if current_user.is_authenticated %}
+<div id="appShell" class="o_app h-full flex flex-col">
+    <header class="o_topbar">
+        <div class="o_topbar_left">
+            <button id="sidebarToggle" class="o_top_btn o_sidebar_toggle" type="button">Menu</button>
+            <a href="{{ url_for('dashboard.index') }}" class="o_brand">
+                <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="o_brand_logo" onerror="this.style.display='none'">
+                <span>NERAA RENTAL HOUSE</span>
+            </a>
+            <nav class="o_top_apps hidden md:flex">
+                <a href="{{ url_for('orders.list_orders') }}" class="{% if request.endpoint and request.endpoint.startswith('orders.') %}active{% endif %}">Rentals</a>
+                <a href="{{ url_for('products.list_products') }}" class="{% if request.endpoint and request.endpoint.startswith('products.') %}active{% endif %}">Products</a>
+                {% if current_user.role == "Admin" %}
+                <a href="{{ url_for('admin.rental_settings') }}" class="{% if request.endpoint and request.endpoint.startswith('admin.') %}active{% endif %}">Settings</a>
+                {% endif %}
+            </nav>
+        </div>
+        <div class="o_topbar_right">
+            <form method="get" action="{{ url_for('orders.list_orders') }}" class="hidden lg:block">
+                <input type="text" name="q" placeholder="Search orders / phone / bill..." class="o_global_search">
+            </form>
+            <button id="themeToggle" class="o_top_btn">Dark</button>
+            <span class="o_role_badge">{{ current_user.role }}</span>
+            <a href="{{ url_for('auth.logout') }}" class="o_top_btn logout">Logout</a>
+        </div>
+    </header>
+
+    <div class="flex-1 min-h-0 flex">
+        <aside id="mainSidebar" class="o_sidebar">
+            <a href="{{ url_for('dashboard.index') }}" class="o_side_link {% if request.endpoint == 'dashboard.index' %}active{% endif %}">Dashboard</a>
+            <a href="{{ url_for('orders.list_orders') }}" class="o_side_link {% if request.endpoint and request.endpoint.startswith('orders.') and request.endpoint != 'orders.kanban' %}active{% endif %}">Orders</a>
+            <a href="{{ url_for('products.list_products') }}" class="o_side_link {% if request.endpoint and request.endpoint.startswith('products.') %}active{% endif %}">Products</a>
+            {% if current_user.role == "Admin" %}
+            <a href="{{ url_for('orders.kanban') }}" class="o_side_link {% if request.endpoint == 'orders.kanban' %}active{% endif %}">Kanban</a>
+            <a href="{{ url_for('admin.rental_settings') }}" class="o_side_link {% if request.endpoint == 'admin.rental_settings' %}active{% endif %}">Rental Settings</a>
+            <a href="{{ url_for('admin.staff') }}" class="o_side_link {% if request.endpoint and request.endpoint.startswith('admin.staff') %}active{% endif %}">Staff</a>
+            <a href="{{ url_for('admin.audit') }}" class="o_side_link {% if request.endpoint == 'admin.audit' %}active{% endif %}">Audit Logs</a>
+            <a href="{{ url_for('admin.backup') }}" class="o_side_link">Backup DB</a>
+            {% endif %}
+        </aside>
+        <div id="sidebarOverlay" class="o_sidebar_overlay"></div>
+
+        <main class="flex-1 min-w-0 overflow-auto">
+            <div class="o_control_panel">
+                <div>
+                    <div class="o_breadcrumbs">
+                        <a href="{{ url_for('dashboard.index') }}">Home</a>
+                        <span>/</span>
+                        <span>{% block page_heading %}Dashboard{% endblock %}</span>
+                    </div>
+                    <h1 class="o_page_title">{{ self.page_heading() }}</h1>
+                </div>
+                <div class="o_cp_actions">
+                    {% block cp_actions %}{% endblock %}
+                </div>
+            </div>
+
+            <section class="p-4 sm:p-5">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="space-y-2 mb-4">
+                            {% for category, message in messages %}
+                            <div class="o_alert
+                                {% if category in ['danger', 'error'] %}danger{% endif %}
+                                {% if category == 'success' %}success{% endif %}
+                                {% if category == 'info' %}info{% endif %}
+                                {% if category == 'warning' %}warning{% endif %}">
+                                {{ message }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </section>
+        </main>
+    </div>
+</div>
+{% else %}
+<main>
+    {{ self.content() }}
+</main>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

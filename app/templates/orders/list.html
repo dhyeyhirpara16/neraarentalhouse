@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Orders | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}Order Management{% endblock %}
+{% block cp_actions %}
+{% if has_export_orders_endpoint|default(false) %}
+<a href="{{ url_for('orders.export_orders_csv', q=filters.q, status=filters.status, date_from=filters.date_from, date_to=filters.date_to) }}" class="o_btn_secondary">Export CSV</a>
+{% endif %}
+<a href="{{ url_for('orders.create_order') }}" class="o_btn_primary">Create Order</a>
+{% endblock %}
+{% block content %}
+<section class="o_view mb-4">
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ url_for('orders.list_orders', q=filters.q, date_from=filters.date_from, date_to=filters.date_to) }}"
+           class="o_btn_secondary {% if not filters.status %}ring-2 ring-[rgba(135,90,123,0.35)]{% endif %}">
+            All
+        </a>
+        {% for stage in stages %}
+        <a href="{{ url_for('orders.list_orders', q=filters.q, status=stage, date_from=filters.date_from, date_to=filters.date_to) }}"
+           class="o_btn_secondary {% if filters.status == stage %}ring-2 ring-[rgba(135,90,123,0.35)]{% endif %}">
+            <span class="o_status_badge stage-{{ stage|lower|replace(' ', '-') }}">{{ stage }}</span>
+            <span class="ml-1">{{ quick_stage_counts.get(stage, 0) }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="o_view mb-4">
+    <form method="get" class="o_search_panel grid md:grid-cols-5 gap-2">
+        <input type="text" name="q" value="{{ filters.q }}" placeholder="Phone / Bill / Product Code">
+        <select name="status">
+            <option value="">All Statuses</option>
+            {% for stage in stages %}
+            <option value="{{ stage }}" {% if filters.status == stage %}selected{% endif %}>{{ stage }}</option>
+            {% endfor %}
+        </select>
+        <input type="date" name="date_from" value="{{ filters.date_from }}">
+        <input type="date" name="date_to" value="{{ filters.date_to }}">
+        <div class="flex gap-2">
+            <button class="o_btn_secondary">Apply</button>
+            <a href="{{ url_for('orders.list_orders') }}" class="o_btn_link">Reset</a>
+        </div>
+    </form>
+</section>
+
+<section class="o_view">
+    <div class="overflow-x-auto">
+        <table class="o_list_table">
+            <thead>
+                <tr>
+                    <th>Bill Number</th>
+                    <th>Customer</th>
+                    <th>Phone</th>
+                    <th>Delivery</th>
+                    <th>Return</th>
+                    <th>Status</th>
+                    <th>Amount</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                <tr>
+                    <td><span class="font-medium">{{ order.bill_number }}</span></td>
+                    <td>{{ order.customer.name }}</td>
+                    <td>{{ order.customer.primary_phone }}</td>
+                    <td>{{ order.delivery_date.strftime("%d %b %Y") }}</td>
+                    <td>{{ order.return_date.strftime("%d %b %Y") }}</td>
+                    <td>
+                        <span class="o_status_badge stage-{{ order.status|lower|replace(' ', '-') }}">{{ order.status }}</span>
+                    </td>
+                    <td>{{ "%.2f"|format(order.total_amount) }}</td>
+                    <td class="space-x-2">
+                        <a class="o_btn_link" href="{{ url_for('orders.order_detail', order_id=order.id) }}">View</a>
+                        {% if current_user.role == "Admin" or order.status in ["Draft", "Pending"] %}
+                        <a class="o_btn_link" href="{{ url_for('orders.edit_order', order_id=order.id) }}">Edit</a>
+                        {% endif %}
+                        {% if current_user.role == "Admin" and has_delete_order_endpoint|default(false) %}
+                        <form method="post" action="{{ url_for('orders.delete_order', order_id=order.id) }}" class="inline" onsubmit="return confirm('Delete this order permanently?');">
+                            <button class="o_btn_link text-rose-600" type="submit">Delete</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-slate-500">No orders found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

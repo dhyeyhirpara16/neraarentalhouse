@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Order Kanban | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}Odoo-Style Kanban Board{% endblock %}
+{% block cp_actions %}
+<a href="{{ url_for('orders.create_order') }}" class="o_btn_primary">Create Order</a>
+{% endblock %}
+{% block content %}
+<section class="overflow-x-auto">
+    <div class="grid grid-flow-col auto-cols-[280px] gap-4 min-h-[72vh] pb-4">
+        {% for stage in stages %}
+        <div class="kanban-column rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3" data-stage="{{ stage }}">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="font-semibold text-sm">{{ stage }}</h3>
+                <span class="text-xs rounded-full bg-slate-200 dark:bg-slate-700 px-2 py-0.5">{{ columns[stage]|length }}</span>
+            </div>
+            <div class="space-y-2 column-drop-zone min-h-[120px]">
+                {% for order in columns[stage] %}
+                <article class="kanban-card rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3 cursor-move" draggable="true" data-order-id="{{ order.id }}">
+                    <p class="font-medium text-sm">{{ order.bill_number }}</p>
+                    <p class="text-xs text-slate-500 mt-1">{{ order.customer.name }}</p>
+                    <div class="flex justify-between text-xs mt-2 text-slate-500">
+                        <span>{{ order.delivery_date.strftime("%d %b") }}</span>
+                        <a href="{{ url_for('orders.order_detail', order_id=order.id) }}" class="text-cyan-600">Open</a>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let draggedCard = null;
+
+    document.querySelectorAll(".kanban-card").forEach(card => {
+        card.addEventListener("dragstart", () => {
+            draggedCard = card;
+            card.classList.add("dragging");
+        });
+        card.addEventListener("dragend", () => {
+            card.classList.remove("dragging");
+        });
+    });
+
+    document.querySelectorAll(".column-drop-zone").forEach(zone => {
+        zone.addEventListener("dragover", e => {
+            e.preventDefault();
+            zone.classList.add("drop-active");
+        });
+        zone.addEventListener("dragleave", () => zone.classList.remove("drop-active"));
+        zone.addEventListener("drop", async e => {
+            e.preventDefault();
+            zone.classList.remove("drop-active");
+            if (!draggedCard) return;
+            const column = zone.closest(".kanban-column");
+            const newStage = column.dataset.stage;
+            const orderId = draggedCard.dataset.orderId;
+
+            const body = new URLSearchParams();
+            body.append("status", newStage);
+
+            const res = await fetch(`/orders/${orderId}/status`, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: body.toString(),
+            });
+            if (res.ok) {
+                zone.appendChild(draggedCard);
+            } else {
+                window.location.reload();
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Audit Log | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}Audit Log{% endblock %}
+{% block content %}
+<section class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
+    <h3 class="font-semibold mb-3">System Audit Trail</h3>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-left">
+                    <th class="py-2 pr-3">Time</th>
+                    <th class="py-2 pr-3">User</th>
+                    <th class="py-2 pr-3">Action</th>
+                    <th class="py-2 pr-3">Target</th>
+                    <th class="py-2 pr-3">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr class="border-b border-slate-100 dark:border-slate-800">
+                    <td class="py-2 pr-3 whitespace-nowrap">{{ log.created_at.strftime("%d %b %Y %I:%M %p") }}</td>
+                    <td class="py-2 pr-3">{{ log.user.username if log.user else '-' }}</td>
+                    <td class="py-2 pr-3">{{ log.action }}</td>
+                    <td class="py-2 pr-3">{{ log.target_type }}{% if log.target_id %} #{{ log.target_id }}{% endif %}</td>
+                    <td class="py-2 pr-3">{{ log.details if log.details else '-' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="py-3 text-slate-500">No audit entries.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+

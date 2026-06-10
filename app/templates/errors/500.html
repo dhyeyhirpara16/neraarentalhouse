@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Server Error | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}System Error{% endblock %}
+{% block content %}
+<section class="max-w-xl rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
+    <h2 class="text-lg font-semibold mb-2">Internal Server Error</h2>
+    <p class="text-sm text-slate-600 dark:text-slate-300">
+        The request could not be completed due to a server-side issue.
+        Please try again. If the problem continues, restart the app and check the terminal logs.
+    </p>
+    <div class="mt-4">
+        <a href="{{ url_for('dashboard.index') if current_user.is_authenticated else url_for('auth.login') }}" class="rounded-lg bg-cyan-600 text-white px-4 py-2 text-sm hover:bg-cyan-500">Go Back</a>
+    </div>
+</section>
+{% endblock %}
+

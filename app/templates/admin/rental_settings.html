@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Rental Settings | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}Rental Settings{% endblock %}
+{% block content %}
+<section class="max-w-4xl o_view">
+    <form method="post" class="space-y-5">
+        <div>
+            <h3 class="font-semibold mb-3">Core Rental Rules</h3>
+            <div class="grid md:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm mb-1">Minimal Rental Days</label>
+                    <input type="number" min="1" name="minimal_rental_days" value="{{ settings.minimal_rental_days }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" required>
+                </div>
+                <div>
+                    <label class="block text-sm mb-1">Delay Cost Per Day</label>
+                    <input type="number" min="0" step="0.01" name="delay_cost_per_day" value="{{ settings.delay_cost_per_day }}" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" required>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <h3 class="font-semibold mb-3">Blocked Weekdays</h3>
+            <p class="text-xs text-slate-500 mb-2">Orders cannot be scheduled on selected weekdays.</p>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {% set blocked = settings.unavailable_weekday_set %}
+                {% for day_value, day_name in weekdays %}
+                <label class="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+                    <input type="checkbox" name="unavailable_weekdays" value="{{ day_value }}" {% if day_value in blocked %}checked{% endif %}>
+                    <span>{{ day_name }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div>
+            <h3 class="font-semibold mb-3">Behavior</h3>
+            <div class="space-y-2">
+                <label class="inline-flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="auto_apply_delay_cost" {% if settings.auto_apply_delay_cost %}checked{% endif %}>
+                    <span>Auto apply late return fee when order is marked Returned</span>
+                </label>
+                <label class="inline-flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="allow_backdated_delivery" {% if settings.allow_backdated_delivery %}checked{% endif %}>
+                    <span>Allow backdated delivery date</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="flex gap-2">
+            <button class="o_btn_primary" type="submit">Save Settings</button>
+            <a href="{{ url_for('dashboard.index') }}" class="o_btn_secondary">Back</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

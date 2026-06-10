@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}Admin Dashboard{% endblock %}
+{% block content %}
+{% set _stage_palette = stage_palette if stage_palette is defined else {} %}
+{% set _outstanding_receivables = outstanding_receivables if outstanding_receivables is defined else 0 %}
+{% set _pending_inspection = pending_inspection if pending_inspection is defined else 0 %}
+<section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
+    {% for stage, count in stage_counts.items() %}
+    <div class="o_view border {{ _stage_palette.get(stage, 'bg-white text-slate-700 border-slate-300') }}">
+        <p class="text-xs uppercase tracking-wide opacity-90">{{ stage }}</p>
+        <p class="text-2xl font-semibold mt-1">{{ count }}</p>
+    </div>
+    {% endfor %}
+</section>
+
+<section class="grid lg:grid-cols-6 gap-4 mb-6">
+    <div class="o_view" style="background:#875a7b; color:white;">
+        <p class="text-sm opacity-90">Revenue This Month</p>
+        <p class="text-3xl font-bold mt-2">{{ "%.2f"|format(revenue) }}</p>
+    </div>
+    <div class="o_view">
+        <p class="text-sm text-slate-500">Deliver Tomorrow</p>
+        <p class="text-2xl font-semibold mt-2">{{ deliver_tomorrow }}</p>
+    </div>
+    <div class="o_view">
+        <p class="text-sm text-slate-500">Return Today</p>
+        <p class="text-2xl font-semibold mt-2">{{ return_today }}</p>
+    </div>
+    <div class="o_view">
+        <p class="text-sm text-slate-500">Low Stock Alerts</p>
+        <p class="text-2xl font-semibold mt-2">{{ low_stock|length }}</p>
+    </div>
+    <div class="o_view">
+        <p class="text-sm text-slate-500">Outstanding Receivables</p>
+        <p class="text-2xl font-semibold mt-2">{{ "%.2f"|format(_outstanding_receivables) }}</p>
+    </div>
+    <div class="o_view">
+        <p class="text-sm text-slate-500">Pending Inspection</p>
+        <p class="text-2xl font-semibold mt-2">{{ _pending_inspection }}</p>
+    </div>
+</section>
+
+<section class="grid xl:grid-cols-3 gap-4 mb-6">
+    <div class="xl:col-span-2 o_view">
+        <h3 class="font-semibold mb-3">Top Rented Products</h3>
+        <canvas id="topProductsChart" height="120"></canvas>
+    </div>
+    <div class="o_view">
+        <h3 class="font-semibold mb-3">Staff Performance</h3>
+        <canvas id="staffChart" height="120"></canvas>
+    </div>
+</section>
+
+<section class="grid lg:grid-cols-2 gap-4">
+    <div class="o_view">
+        <h3 class="font-semibold mb-3">Low Stock Products</h3>
+        <div class="space-y-2 text-sm">
+            {% for p in low_stock %}
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800 px-3 py-2 flex justify-between">
+                <span>{{ p.product_code }} - {{ p.name }}</span>
+                <span class="font-semibold text-rose-500">Qty {{ p.quantity }}</span>
+            </div>
+            {% else %}
+            <p class="text-slate-500">No low stock products.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="o_view">
+        <h3 class="font-semibold mb-3">Recent Activity Feed</h3>
+        <div class="space-y-3 max-h-80 overflow-y-auto text-sm">
+            {% for log in recent_activities %}
+            <div class="border-l-2 border-[#875a7b] pl-3">
+                <p class="font-medium">{{ log.action }}</p>
+                <p class="text-xs text-slate-500">{{ log.created_at.strftime("%d %b %Y %I:%M %p") }}{% if log.user %} by {{ log.user.username }}{% endif %}</p>
+                {% if log.details %}
+                <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">{{ log.details }}</p>
+                {% endif %}
+            </div>
+            {% else %}
+            <p class="text-slate-500">No activities yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const topLabels = {{ top_labels | tojson }};
+    const topValues = {{ top_values | tojson }};
+    const staffLabels = {{ staff_labels | tojson }};
+    const staffValues = {{ staff_values | tojson }};
+
+    new Chart(document.getElementById("topProductsChart"), {
+        type: "bar",
+        data: {
+            labels: topLabels,
+            datasets: [{
+                label: "Rented Qty",
+                data: topValues,
+                backgroundColor: "#0891b2"
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+
+    new Chart(document.getElementById("staffChart"), {
+        type: "doughnut",
+        data: {
+            labels: staffLabels,
+            datasets: [{
+                data: staffValues,
+                backgroundColor: ["#06b6d4", "#0e7490", "#0891b2", "#67e8f9", "#22d3ee"]
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+</script>
+{% endblock %}

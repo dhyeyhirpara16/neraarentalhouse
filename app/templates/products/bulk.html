@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Bulk Add Products | NERAA RENTAL HOUSE{% endblock %}
+{% block page_heading %}Bulk Product Import{% endblock %}
+{% block content %}
+<section class="max-w-5xl rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+    <h2 class="text-lg font-semibold mb-2">Bulk Add Products (CSV)</h2>
+    <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">
+        Upload a CSV file or paste CSV data. Required columns:
+        <span class="font-medium">product_code, name, price, quantity</span>.
+        Optional columns: <span class="font-medium">image, internal_notes</span>.
+    </p>
+
+    <form method="post" enctype="multipart/form-data" class="space-y-4">
+        <div>
+            <label class="block text-sm mb-1">Upload CSV File</label>
+            <input type="file" name="csv_file" accept=".csv,text/csv" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </div>
+
+        <div>
+            <label class="block text-sm mb-1">Or Paste CSV Data</label>
+            <textarea name="csv_data" rows="10" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">{{ sample_csv }}</textarea>
+        </div>
+
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-800 p-3 text-xs">
+            <p class="font-semibold mb-1">Sample CSV Format</p>
+            <pre class="whitespace-pre-wrap">{{ sample_csv }}</pre>
+        </div>
+
+        <div class="flex gap-2">
+            <button class="rounded-lg bg-cyan-600 text-white px-4 py-2 text-sm hover:bg-cyan-500">Import Products</button>
+            <a href="{{ url_for('products.list_products') }}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm">Back to Products</a>
+        </div>
+    </form>
+</section>
+{% endblock %}
+
